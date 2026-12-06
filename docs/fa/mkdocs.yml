@@ -79,7 +79,7 @@ nav:
   - راه‌اندازی: wizard.md
   - راهنمای تنظیمات:
     - configuration/index.md
-    - تنظیمات Admin: configuration/admin-settings.md
+    - تنظیمات Admin: configuration/admin.md
     - بات تلگرام: configuration/telegram-bot.md
     - تنظیمات مشترک یا Common: configuration/common.md 
     - پروتکل‌های VLESS و Trojan: configuration/vless-trojan.md 
@@ -98,5 +98,4 @@ nav:
     - اشتراک Warp PRO: usage/warp-pro.md
     - DoH شخصی: usage/doh.md
     - IP من: usage/my-ip.md
-    - برنامه‌های پشتیبانی‌شده: usage/supported-clients.md
   - سوالات متداول: faq.md

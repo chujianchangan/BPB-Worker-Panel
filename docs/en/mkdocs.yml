@@ -79,7 +79,7 @@ nav:
   - Installation: wizard.md
   - Configuration:
     - configuration/index.md
-    - Admin: configuration/admin-settings.md
+    - Admin: configuration/admin.md
     - Telegram Bot: configuration/telegram-bot.md
     - Common: configuration/common.md
     - VLESS - Trojan: configuration/vless-trojan.md 
@@ -98,5 +98,4 @@ nav:
     - Warp PRO: usage/warp-pro.md
     - DoH: usage/doh.md
     - My IP: usage/my-ip.md
-    - Supported Clients: usage/supported-clients.md
   - FAQ: faq.md
