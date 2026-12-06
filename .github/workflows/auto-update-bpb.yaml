@@ -1,0 +1,93 @@
+name: Auto Update BPB Worker Panel
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 每天 UTC 3点（北京时间 11点）自动检查更新
+  workflow_dispatch:     # 支持手动点击按钮立即运行
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Read local version
+        id: get_local_version
+        run: |
+          if [ -f version.txt ]; then
+            LOCAL_VERSION=$(cat version.txt | tr -d '[:space:]')
+          else
+            LOCAL_VERSION="v0.0.0"
+          fi
+          echo "LOCAL_VERSION=$LOCAL_VERSION" >> $GITHUB_ENV
+
+      - name: Fetch latest release info
+        id: get_release
+        run: |
+          TARGET_REPO="bia-pain-bache/BPB-Worker-Panel"
+          API_URL="https://api.github.com/repos/$TARGET_REPO/releases/latest"
+          
+          HTTP_RESPONSE=$(curl -s -w "\n%{http_code}" -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" "$API_URL")
+          HTTP_BODY=$(echo "$HTTP_RESPONSE" | sed '$d')
+          HTTP_STATUS=$(echo "$HTTP_RESPONSE" | tail -n1)
+
+          if [ "$HTTP_STATUS" -ne 200 ]; then
+            echo "无法访问原作者 Release API，HTTP 状态码: $HTTP_STATUS"
+            exit 1
+          fi
+
+          TAG_NAME=$(echo "$HTTP_BODY" | jq -r '.tag_name // empty' | tr -d '[:space:]')
+          DOWNLOAD_URL=$(echo "$HTTP_BODY" | jq -r '.assets[]? | select(.name | endswith(".zip")) | .browser_download_url' | head -n 1)
+
+          if [ -z "$DOWNLOAD_URL" ] || [ "$DOWNLOAD_URL" == "null" ]; then
+            DOWNLOAD_URL="https://github.com/$TARGET_REPO/archive/refs/tags/$TAG_NAME.zip"
+          fi
+
+          if [ -z "$TAG_NAME" ]; then
+            echo "未能解析到 Tag 版本号"
+            exit 1
+          fi
+
+          echo "TAG_NAME=$TAG_NAME" >> $GITHUB_ENV
+          echo "DOWNLOAD_URL=$DOWNLOAD_URL" >> $GITHUB_ENV
+
+      - name: Check version
+        id: check_update
+        run: |
+          if [ "${{ env.LOCAL_VERSION }}" = "${{ env.TAG_NAME }}" ]; then
+            echo "本地版本 (${{ env.LOCAL_VERSION }}) 已是最新，无需更新。"
+            echo "UPDATE_NEEDED=false" >> $GITHUB_ENV
+          else
+            echo "发现新版本 (${{ env.TAG_NAME }})，开始同步..."
+            echo "UPDATE_NEEDED=true" >> $GITHUB_ENV
+          fi
+
+      - name: Perform update
+        if: env.UPDATE_NEEDED == 'true'
+        run: |
+          find . -maxdepth 1 ! -name '.' ! -name '.git' ! -name '.github' -exec rm -rf {} +
+          
+          curl -sL -o latest_package.zip "${{ env.DOWNLOAD_URL }}"
+          unzip -q latest_package.zip
+          rm -f latest_package.zip
+          
+          DIR_COUNT=$(find . -maxdepth 1 -type d ! -name '.' ! -name '.git' ! -name '.github' | wc -l)
+          if [ "$DIR_COUNT" -eq 1 ]; then
+            INNER_DIR=$(find . -maxdepth 1 -type d ! -name '.' ! -name '.git' ! -name '.github')
+            cp -r "$INNER_DIR"/* ./
+            rm -rf "$INNER_DIR"
+          fi
+          
+          echo "${{ env.TAG_NAME }}" > version.txt
+
+      - name: Commit and push changes
+        if: env.UPDATE_NEEDED == 'true'
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "🚀 自动更新 BPB Worker 至最新版：${{ env.TAG_NAME }}"
+          commit_author: "github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
+          push_options: --force
